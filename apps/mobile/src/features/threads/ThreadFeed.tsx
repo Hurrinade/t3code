@@ -57,6 +57,7 @@ import {
 import * as Haptics from "expo-haptics";
 import { KeyboardAwareLegendList } from "@legendapp/list/keyboard";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
+import { ClippingScrollView } from "react-native-keyboard-controller/src/bindings";
 import { useScrollExperiment } from "./scrollExperiment";
 import { useViewabilityAmount, type LegendListRef } from "@legendapp/list/react-native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -1207,19 +1208,32 @@ function PlainFeedList(
     keyboardLiftBehavior: _keyboardLiftBehavior,
     applyWorkaroundForContentInsetHitTestBug: _hitTest,
     ScrollViewComponent: _scrollViewComponent,
+    nativeDecorator,
     ...rest
-  } = props as typeof props & { readonly ScrollViewComponent?: unknown };
+  } = props as typeof props & {
+    readonly ScrollViewComponent?: unknown;
+    readonly nativeDecorator?: boolean;
+  };
   return (
     <AnimatedLegendList
       {...(rest as ComponentProps<typeof AnimatedLegendList>)}
       {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
       renderScrollComponent={
         Platform.OS === "ios"
-          ? (scrollProps) => (
-              <NativeScrollViewMarker style={{ flex: 1 }}>
-                <ScrollView {...scrollProps} />
-              </NativeScrollViewMarker>
-            )
+          ? (scrollProps) => {
+              const scrollView = (
+                <NativeScrollViewMarker style={{ flex: 1 }}>
+                  <ScrollView {...scrollProps} />
+                </NativeScrollViewMarker>
+              );
+              return nativeDecorator ? (
+                <ClippingScrollView style={{ flexGrow: 1, flexShrink: 1 }}>
+                  {scrollView}
+                </ClippingScrollView>
+              ) : (
+                scrollView
+              );
+            }
           : undefined
       }
     />
@@ -4365,6 +4379,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             style={settling ? { flex: 1, opacity: 0 } : { flex: 1 }}
             // RN 0.81+ drops inset-area touches (facebook/react-native#54123), making blank post-send space unscrollable.
             applyWorkaroundForContentInsetHitTestBug
+            {...(scrollExperiment.nativeDecorator ? { nativeDecorator: true } : {})}
             {...(Platform.OS === "ios" ? { ScrollViewComponent: ThreadFeedScrollView } : {})}
             contentInsetAdjustmentBehavior="never"
             automaticallyAdjustsScrollIndicatorInsets={usesNativeAutomaticInsets}
