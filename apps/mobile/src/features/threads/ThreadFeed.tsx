@@ -56,6 +56,8 @@ import {
 } from "./worktree-setup-card";
 import * as Haptics from "expo-haptics";
 import { KeyboardAwareLegendList } from "@legendapp/list/keyboard";
+import { AnimatedLegendList } from "@legendapp/list/reanimated";
+import { useScrollExperiment } from "./scrollExperiment";
 import { useViewabilityAmount, type LegendListRef } from "@legendapp/list/react-native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { HandoffEndpoints } from "@t3tools/client-runtime/handoff";
@@ -139,6 +141,7 @@ import {
   useState,
   useSyncExternalStore,
   useId,
+  type ComponentProps,
   type ComponentPropsWithRef,
   type Dispatch,
   type ReactNode,
@@ -1190,6 +1193,34 @@ const THREAD_MEDIA_VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 0 };
 
 // The composer and overlays beside the feed keep UIKit from finding it on its own, so
 // register it with the screen controller. Header minimization observes this scroll view.
+// TEMPORARY scroll stutter bisect: the feed without the keyboard wrapper, wired like the home list.
+function PlainFeedList(props: ComponentProps<typeof KeyboardAwareLegendList>) {
+  const {
+    anchoredEndSpace: _anchoredEndSpace,
+    contentInsetEndAdjustment: _contentInsetEndAdjustment,
+    keyboardOffset: _keyboardOffset,
+    freeze: _freeze,
+    keyboardLiftBehavior: _keyboardLiftBehavior,
+    applyWorkaroundForContentInsetHitTestBug: _hitTest,
+    ScrollViewComponent: _scrollViewComponent,
+    ...rest
+  } = props as typeof props & { readonly ScrollViewComponent?: unknown };
+  return (
+    <AnimatedLegendList
+      {...(rest as ComponentProps<typeof AnimatedLegendList>)}
+      renderScrollComponent={
+        Platform.OS === "ios"
+          ? (scrollProps) => (
+              <NativeScrollViewMarker style={{ flex: 1 }}>
+                <ScrollView {...scrollProps} />
+              </NativeScrollViewMarker>
+            )
+          : undefined
+      }
+    />
+  );
+}
+
 function ThreadFeedScrollView(props: ComponentPropsWithRef<typeof Animated.ScrollView>) {
   return (
     <NativeScrollViewMarker style={{ flex: 1 }}>
@@ -3107,6 +3138,7 @@ function PerfContentMark(props: { readonly probe: PerfProbe; readonly thread: st
 }
 
 export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
+  const scrollExperiment = useScrollExperiment();
   const gt = useGT();
   const m = useMessages();
   const formatMessageTime = useMessageTimeFormatter();
@@ -4306,6 +4338,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     );
   }
 
+  const FeedList = scrollExperiment.plainList
+    ? (PlainFeedList as unknown as typeof KeyboardAwareLegendList)
+    : KeyboardAwareLegendList;
   return (
     <PresentationSource identifier={fileShareSourceIdentifier} style={{ flex: 1 }}>
       <View className="flex-1" onLayout={handleViewportLayout}>
@@ -4319,8 +4354,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           {perfProbe && !settling && props.feed.length > 0 ? (
             <PerfContentMark key={feedThreadKey} probe={perfProbe} thread={feedThreadKey} />
           ) : null}
-          {/* oxlint-disable-next-line t3code/require-registered-list-scroll -- ThreadFeedScrollView is passed through the iOS-only spread below; the prop rejects undefined. */}
-          <KeyboardAwareLegendList
+          <FeedList
             ref={attachList}
             dataKey={feedThreadKey}
             style={settling ? { flex: 1, opacity: 0 } : { flex: 1 }}
