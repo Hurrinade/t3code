@@ -1200,29 +1200,26 @@ function PlainFeedList(
   },
 ) {
   const {
-    anchoredEndSpace: _anchoredEndSpace,
+    anchoredEndSpace,
     contentInsetEndAdjustment: _contentInsetEndAdjustment,
     keyboardOffset: _keyboardOffset,
     freeze: _freeze,
     keyboardLiftBehavior: _keyboardLiftBehavior,
     applyWorkaroundForContentInsetHitTestBug: _hitTest,
     ScrollViewComponent: _scrollViewComponent,
-    reanimatedScrollView,
     ...rest
   } = props as typeof props & { readonly ScrollViewComponent?: unknown };
   return (
     <AnimatedLegendList
       {...(rest as ComponentProps<typeof AnimatedLegendList>)}
+      {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
       renderScrollComponent={
         Platform.OS === "ios"
-          ? (scrollProps) =>
-              reanimatedScrollView ? (
-                <ThreadFeedScrollView {...scrollProps} />
-              ) : (
-                <NativeScrollViewMarker style={{ flex: 1 }}>
-                  <ScrollView {...scrollProps} />
-                </NativeScrollViewMarker>
-              )
+          ? (scrollProps) => (
+              <NativeScrollViewMarker style={{ flex: 1 }}>
+                <ScrollView {...scrollProps} />
+              </NativeScrollViewMarker>
+            )
           : undefined
       }
     />
@@ -4367,13 +4364,12 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             dataKey={feedThreadKey}
             style={settling ? { flex: 1, opacity: 0 } : { flex: 1 }}
             // RN 0.81+ drops inset-area touches (facebook/react-native#54123), making blank post-send space unscrollable.
-            applyWorkaroundForContentInsetHitTestBug={scrollExperiment.hitTestFix}
-            {...(scrollExperiment.reanimatedScrollView ? { reanimatedScrollView: true } : {})}
+            applyWorkaroundForContentInsetHitTestBug
             {...(Platform.OS === "ios" ? { ScrollViewComponent: ThreadFeedScrollView } : {})}
             contentInsetAdjustmentBehavior="never"
             automaticallyAdjustsScrollIndicatorInsets={usesNativeAutomaticInsets}
             scrollIndicatorInsets={{ top: anchorTopInset, bottom: 0 }}
-            {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
+            {...(anchoredEndSpace && scrollExperiment.anchoredSpace ? { anchoredEndSpace } : {})}
             contentInsetEndAdjustment={props.contentInsetEndAdjustment}
             keyboardOffset={props.keyboardOffset}
             {...(usesNativeAutomaticInsets ? { contentInset: { top: anchorTopInset } } : {})}

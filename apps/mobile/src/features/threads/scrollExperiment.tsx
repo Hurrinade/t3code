@@ -4,15 +4,10 @@ import { useSyncExternalStore } from "react";
 import { Pressable, Text } from "react-native";
 
 const MODES = [
-  { label: "baseline", plainList: false, reanimatedScrollView: false, hitTestFix: true },
-  { label: "plain list", plainList: true, reanimatedScrollView: false, hitTestFix: true },
-  { label: "plain + reanimated SV", plainList: true, reanimatedScrollView: true, hitTestFix: true },
-  {
-    label: "keyboard, no hit-test fix",
-    plainList: false,
-    reanimatedScrollView: false,
-    hitTestFix: false,
-  },
+  { label: "baseline", plainList: false, anchoredSpace: true },
+  { label: "plain list", plainList: true, anchoredSpace: false },
+  { label: "keyboard, no anchored space", plainList: false, anchoredSpace: false },
+  { label: "plain + anchored space", plainList: true, anchoredSpace: true },
 ] as const;
 
 let index = 0;
