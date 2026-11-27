@@ -57,8 +57,7 @@ import {
 import * as Haptics from "expo-haptics";
 import { KeyboardAwareLegendList } from "@legendapp/list/keyboard";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
-import { ClippingScrollView } from "react-native-keyboard-controller/src/bindings";
-import { useScrollExperiment } from "./scrollExperiment";
+import { useExperimentScrollWorklets, useScrollExperiment } from "./scrollExperiment";
 import { useViewabilityAmount, type LegendListRef } from "@legendapp/list/react-native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { HandoffEndpoints } from "@t3tools/client-runtime/handoff";
@@ -1208,36 +1207,47 @@ function PlainFeedList(
     keyboardLiftBehavior: _keyboardLiftBehavior,
     applyWorkaroundForContentInsetHitTestBug: _hitTest,
     ScrollViewComponent: _scrollViewComponent,
-    nativeDecorator,
+    reanimatedScrollView,
     ...rest
-  } = props as typeof props & {
-    readonly ScrollViewComponent?: unknown;
-    readonly nativeDecorator?: boolean;
-  };
+  } = props as typeof props & { readonly ScrollViewComponent?: unknown };
   return (
     <AnimatedLegendList
       {...(rest as ComponentProps<typeof AnimatedLegendList>)}
       {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
       renderScrollComponent={
         Platform.OS === "ios"
-          ? (scrollProps) => {
-              const scrollView = (
+          ? (scrollProps) =>
+              reanimatedScrollView ? (
+                <ThreadFeedScrollView {...scrollProps} />
+              ) : (
                 <NativeScrollViewMarker style={{ flex: 1 }}>
                   <ScrollView {...scrollProps} />
                 </NativeScrollViewMarker>
-              );
-              return nativeDecorator ? (
-                <ClippingScrollView style={{ flexGrow: 1, flexShrink: 1 }}>
-                  {scrollView}
-                </ClippingScrollView>
-              ) : (
-                scrollView
-              );
-            }
+              )
           : undefined
       }
     />
   );
+}
+
+// TEMPORARY scroll stutter bisect: the plain list plus the wrapper-like scroll worklets.
+function PlainWorkletFeedList(props: ComponentProps<typeof KeyboardAwareLegendList>) {
+  const refScrollView = useExperimentScrollWorklets();
+  return (
+    <PlainFeedList
+      {...(props as ComponentProps<typeof KeyboardAwareLegendList>)}
+      {...({ refScrollView } as object)}
+      reanimatedScrollView
+    />
+  );
+}
+
+// TEMPORARY scroll stutter bisect: the keyboard wrapper without its animated scroll view props.
+function ThreadFeedScrollViewWithoutAnimatedProps(
+  props: ComponentPropsWithRef<typeof Animated.ScrollView>,
+) {
+  const { animatedProps: _animatedProps, ...rest } = props;
+  return <ThreadFeedScrollView {...rest} />;
 }
 
 function ThreadFeedScrollView(props: ComponentPropsWithRef<typeof Animated.ScrollView>) {
@@ -4357,9 +4367,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     );
   }
 
-  const FeedList = scrollExperiment.plainList
-    ? (PlainFeedList as unknown as typeof KeyboardAwareLegendList)
-    : KeyboardAwareLegendList;
+  const FeedList = scrollExperiment.scrollWorklets
+    ? (PlainWorkletFeedList as unknown as typeof KeyboardAwareLegendList)
+    : scrollExperiment.plainList
+      ? (PlainFeedList as unknown as typeof KeyboardAwareLegendList)
+      : KeyboardAwareLegendList;
   return (
     <PresentationSource identifier={fileShareSourceIdentifier} style={{ flex: 1 }}>
       <View className="flex-1" onLayout={handleViewportLayout}>
@@ -4379,12 +4391,17 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             style={settling ? { flex: 1, opacity: 0 } : { flex: 1 }}
             // RN 0.81+ drops inset-area touches (facebook/react-native#54123), making blank post-send space unscrollable.
             applyWorkaroundForContentInsetHitTestBug
-            {...(scrollExperiment.nativeDecorator ? { nativeDecorator: true } : {})}
-            {...(Platform.OS === "ios" ? { ScrollViewComponent: ThreadFeedScrollView } : {})}
+            {...(Platform.OS === "ios"
+              ? {
+                  ScrollViewComponent: scrollExperiment.animatedProps
+                    ? ThreadFeedScrollView
+                    : ThreadFeedScrollViewWithoutAnimatedProps,
+                }
+              : {})}
             contentInsetAdjustmentBehavior="never"
             automaticallyAdjustsScrollIndicatorInsets={usesNativeAutomaticInsets}
             scrollIndicatorInsets={{ top: anchorTopInset, bottom: 0 }}
-            {...(anchoredEndSpace && scrollExperiment.anchoredSpace ? { anchoredEndSpace } : {})}
+            {...(anchoredEndSpace && !scrollExperiment.plainList ? { anchoredEndSpace } : {})}
             contentInsetEndAdjustment={props.contentInsetEndAdjustment}
             keyboardOffset={props.keyboardOffset}
             {...(usesNativeAutomaticInsets ? { contentInset: { top: anchorTopInset } } : {})}

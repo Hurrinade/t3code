@@ -2,30 +2,24 @@
 /* oxlint-disable t3code/no-untranslated-copy */
 import { useSyncExternalStore } from "react";
 import { Pressable, Text } from "react-native";
-import { useFrameCallback } from "react-native-reanimated";
+import {
+  useAnimatedReaction,
+  useAnimatedRef,
+  useDerivedValue,
+  useScrollViewOffset,
+  type AnimatedRef,
+} from "react-native-reanimated";
 
 const MODES = [
+  { label: "baseline", plainList: false, animatedProps: true, scrollWorklets: false },
+  { label: "plain list", plainList: true, animatedProps: true, scrollWorklets: false },
   {
-    label: "baseline",
+    label: "keyboard, no animated props",
     plainList: false,
-    anchoredSpace: true,
-    nativeDecorator: false,
-    frameCallback: false,
+    animatedProps: false,
+    scrollWorklets: false,
   },
-  {
-    label: "plain list",
-    plainList: true,
-    anchoredSpace: false,
-    nativeDecorator: false,
-    frameCallback: false,
-  },
-  {
-    label: "plain + frame callback",
-    plainList: true,
-    anchoredSpace: false,
-    nativeDecorator: false,
-    frameCallback: true,
-  },
+  { label: "plain + scroll worklets", plainList: true, animatedProps: true, scrollWorklets: true },
 ] as const;
 
 let index = 0;
@@ -40,19 +34,23 @@ export function useScrollExperiment() {
   return MODES[useSyncExternalStore(subscribe, () => index)] ?? MODES[0];
 }
 
-// Keeps the worklets display link running every frame, with no other work.
-function FrameCallbackProbe() {
-  useFrameCallback(() => {
-    "worklet";
-  });
-  return null;
+// Scroll-driven worklet load like the keyboard wrapper's: an offset tracker, a derived value
+// that reads it on every event, and a reaction.
+export function useExperimentScrollWorklets(): AnimatedRef<never> {
+  const ref = useAnimatedRef<never>();
+  const offset = useScrollViewOffset(ref);
+  const clamped = useDerivedValue(() => Math.min(offset.value, 1_000_000));
+  useAnimatedReaction(
+    () => clamped.value > 50,
+    () => {},
+  );
+  return ref;
 }
 
 export function ScrollExperimentPill(props: { readonly top: number }) {
   const mode = useScrollExperiment();
   return (
     <>
-      {mode.frameCallback ? <FrameCallbackProbe /> : null}
       <Pressable
         onPress={() => {
           index = (index + 1) % MODES.length;
