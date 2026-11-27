@@ -210,7 +210,7 @@ import {
   ThreadComposer,
   type ThreadComposerProps,
 } from "./ThreadComposer";
-import { ScrollExperimentPill, useScrollExperiment } from "./scrollExperiment";
+import { ScrollExperimentPill } from "./scrollExperiment";
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
@@ -511,7 +511,6 @@ function ThreadDetailBody(
   };
   const windowHeight = useWindowDimensions().height;
   const navigationHeaderHeight = useBarOverlap();
-  const scrollExperiment = useScrollExperiment();
   const [screenMetrics, setScreenMetrics] = useState<NativeLayoutMetrics | null>(null);
   const columnMetrics = useNativeColumnLayoutMetrics();
   const nativeMetrics = usesNativeWorkspaceColumns ? columnMetrics : screenMetrics;
@@ -1628,7 +1627,7 @@ function ThreadDetailBody(
 
       {showContent ? <ScrollExperimentPill top={navigationHeaderHeight + 8} /> : null}
 
-      {showContent && !scrollExperiment.hideOverlays ? (
+      {showContent ? (
         <KeyboardStickyView
           enabled={keyboardStickyEnabled}
           pointerEvents="box-none"

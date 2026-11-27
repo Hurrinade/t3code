@@ -1194,7 +1194,11 @@ const THREAD_MEDIA_VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 0 };
 // The composer and overlays beside the feed keep UIKit from finding it on its own, so
 // register it with the screen controller. Header minimization observes this scroll view.
 // TEMPORARY scroll stutter bisect: the feed without the keyboard wrapper, wired like the home list.
-function PlainFeedList(props: ComponentProps<typeof KeyboardAwareLegendList>) {
+function PlainFeedList(
+  props: ComponentProps<typeof KeyboardAwareLegendList> & {
+    readonly reanimatedScrollView?: boolean;
+  },
+) {
   const {
     anchoredEndSpace: _anchoredEndSpace,
     contentInsetEndAdjustment: _contentInsetEndAdjustment,
@@ -1203,6 +1207,7 @@ function PlainFeedList(props: ComponentProps<typeof KeyboardAwareLegendList>) {
     keyboardLiftBehavior: _keyboardLiftBehavior,
     applyWorkaroundForContentInsetHitTestBug: _hitTest,
     ScrollViewComponent: _scrollViewComponent,
+    reanimatedScrollView,
     ...rest
   } = props as typeof props & { readonly ScrollViewComponent?: unknown };
   return (
@@ -1210,11 +1215,14 @@ function PlainFeedList(props: ComponentProps<typeof KeyboardAwareLegendList>) {
       {...(rest as ComponentProps<typeof AnimatedLegendList>)}
       renderScrollComponent={
         Platform.OS === "ios"
-          ? (scrollProps) => (
-              <NativeScrollViewMarker style={{ flex: 1 }}>
-                <ScrollView {...scrollProps} />
-              </NativeScrollViewMarker>
-            )
+          ? (scrollProps) =>
+              reanimatedScrollView ? (
+                <ThreadFeedScrollView {...scrollProps} />
+              ) : (
+                <NativeScrollViewMarker style={{ flex: 1 }}>
+                  <ScrollView {...scrollProps} />
+                </NativeScrollViewMarker>
+              )
           : undefined
       }
     />
@@ -4359,7 +4367,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             dataKey={feedThreadKey}
             style={settling ? { flex: 1, opacity: 0 } : { flex: 1 }}
             // RN 0.81+ drops inset-area touches (facebook/react-native#54123), making blank post-send space unscrollable.
-            applyWorkaroundForContentInsetHitTestBug
+            applyWorkaroundForContentInsetHitTestBug={scrollExperiment.hitTestFix}
+            {...(scrollExperiment.reanimatedScrollView ? { reanimatedScrollView: true } : {})}
             {...(Platform.OS === "ios" ? { ScrollViewComponent: ThreadFeedScrollView } : {})}
             contentInsetAdjustmentBehavior="never"
             automaticallyAdjustsScrollIndicatorInsets={usesNativeAutomaticInsets}
